@@ -65,23 +65,27 @@ class KBTracker:
         odm_beta: float = 2.0,
         odm_delta: int = 10,
     ) -> None:
-        self._byte = ByteTracker(
-            tau_high=tau_high,
-            tau_low=tau_low,
-            gate_high=gate_high,
-            gate_low=gate_low,
-            label_penalty=label_penalty,
-            max_lost_age=max_lost_age,
-            min_hits=min_hits,
-        )
-        self._idsdm = IDSDM(
-            max_queue_len=max_queue_len,
-            theta_ratio=theta_ratio,
-            alpha=alpha,
-            label_penalty=label_penalty,
-            correction_gate=correction_gate,
-        )
-        self._odm = ODM(beta=odm_beta, delta=odm_delta)
+        self._byte_kwargs = {
+            "tau_high": tau_high,
+            "tau_low": tau_low,
+            "gate_high": gate_high,
+            "gate_low": gate_low,
+            "label_penalty": label_penalty,
+            "max_lost_age": max_lost_age,
+            "min_hits": min_hits,
+        }
+        self._idsdm_kwargs = {
+            "max_queue_len": max_queue_len,
+            "theta_ratio": theta_ratio,
+            "alpha": alpha,
+            "label_penalty": label_penalty,
+            "correction_gate": correction_gate,
+        }
+        self._odm_kwargs = {"beta": odm_beta, "delta": odm_delta}
+
+        self._byte = ByteTracker(**self._byte_kwargs)
+        self._idsdm = IDSDM(**self._idsdm_kwargs)
+        self._odm = ODM(**self._odm_kwargs)
 
         self._theta_ratio = theta_ratio
         self._seen_ids: set[int] = set()    # all confirmed IDs → final count
@@ -134,9 +138,9 @@ class KBTracker:
         return len(self._seen_ids)
 
     def reset(self) -> None:
-        self._byte = ByteTracker()
-        self._idsdm = IDSDM()
-        self._odm = ODM()
+        self._byte = ByteTracker(**self._byte_kwargs)
+        self._idsdm = IDSDM(**self._idsdm_kwargs)
+        self._odm = ODM(**self._odm_kwargs)
         self._seen_ids.clear()
         self._id_corrections.clear()
         self.corrections_log.clear()

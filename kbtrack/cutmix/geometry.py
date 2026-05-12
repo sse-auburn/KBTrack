@@ -10,8 +10,8 @@ import numpy as np
 def sample_bbox(lam: float, img_w: int, img_h: int) -> tuple[int, int, int, int]:
     """Return (x1, y1, x2, y2) of a random cut region with area ratio ≈ 1-lam."""
     cut_ratio = np.sqrt(1.0 - lam)
-    cut_w = int(img_w * cut_ratio)
-    cut_h = int(img_h * cut_ratio)
+    cut_w = max(int(img_w * cut_ratio), 1)
+    cut_h = max(int(img_h * cut_ratio), 1)
     cx = random.randint(0, img_w)
     cy = random.randint(0, img_h)
     x1 = max(cx - cut_w // 2, 0)

@@ -266,7 +266,7 @@ def run(args: argparse.Namespace) -> None:
 # ---------------------------------------------------------------------------
 
 def _open_source(source: Path, is_video: bool):
-    """Yield frames from a video file or sorted image directory."""
+    """Yield frames from a video file, a single image, or a sorted image directory."""
     if is_video:
         cap = cv2.VideoCapture(str(source))
         while True:
@@ -277,6 +277,13 @@ def _open_source(source: Path, is_video: bool):
         cap.release()
     else:
         exts = {".jpg", ".jpeg", ".png", ".bmp"}
+        # Single image file
+        if source.is_file() and source.suffix.lower() in exts:
+            frame = cv2.imread(str(source))
+            if frame is not None:
+                yield frame
+            return
+        # Image directory
         for p in sorted(source.iterdir()):
             if p.suffix.lower() in exts:
                 frame = cv2.imread(str(p))

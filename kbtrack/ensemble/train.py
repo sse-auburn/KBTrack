@@ -111,8 +111,9 @@ def _stage_2c_intertwine(args: argparse.Namespace, az_weights: Path) -> Path:
 
     hook = FeatureIntertwineHook()
     backbone_layers = list(model.model.model.children())
-    if len(backbone_layers) > 6:
-        hook.register(backbone_layers[6])
+    target_idx = min(6, len(backbone_layers) - 1) if backbone_layers else -1
+    if target_idx >= 0:
+        hook.register(backbone_layers[target_idx])
 
     model.train(
         data=args.azalea_data,

@@ -50,7 +50,6 @@ class ByteTracker:
             t.predict()
 
         active = [t for t in self.tracks if t.state != TrackState.Lost]
-        lost = [t for t in self.tracks if t.state == TrackState.Lost]
 
         # ---- Stage 1: high-confidence detections ↔ active tracks ----
         cost_h = build_cost_matrix(active, dets_high, self.label_penalty)
@@ -72,6 +71,9 @@ class ByteTracker:
         # Tracks not matched in either stage → lost
         for ti in still_unmatched_active:
             unmatched_active_tracks[ti].mark_lost()
+
+        # Recompute lost list so tracks that just became lost are eligible
+        lost = [t for t in self.tracks if t.state == TrackState.Lost]
 
         # ---- Re-associate remaining high-conf dets with lost tracks ----
         cost_r = build_cost_matrix(lost, remaining_high, self.label_penalty)
@@ -104,6 +106,10 @@ class ByteTracker:
 
     def reassign_id(self, old_id: int, new_id: int) -> None:
         """Apply an IDSDM correction: relabel one track_id to another."""
+        if old_id == new_id:
+            return
+        # Prevent duplicate IDs by removing any existing track with new_id
+        self.tracks = [t for t in self.tracks if t.track_id != new_id]
         for t in self.tracks:
             if t.track_id == old_id:
                 t.track_id = new_id
