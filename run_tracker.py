@@ -23,6 +23,7 @@ python run_tracker.py \\
 
 import argparse
 import csv
+import json
 import time
 from pathlib import Path
 
@@ -249,8 +250,15 @@ def run(args: argparse.Namespace) -> None:
             writer_csv.writeheader()
             writer_csv.writerows(csv_rows)
 
+    # Write corrections log (needed for CIDP evaluation)
+    corrections_path = out_dir / "corrections.json"
+    with open(corrections_path, "w") as f:
+        json.dump(tracker.corrections_log, f, indent=2)
+
     print(f"\nFinal plant count: {tracker.count}")
     print(f"Results saved to:  {out_dir}")
+    print(f"  tracks.csv       – per-frame tracking results")
+    print(f"  corrections.json – IDSDM correction log for CIDP evaluation")
 
 
 # ---------------------------------------------------------------------------

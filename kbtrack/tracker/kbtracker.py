@@ -86,6 +86,7 @@ class KBTracker:
         self._theta_ratio = theta_ratio
         self._seen_ids: set[int] = set()    # all confirmed IDs → final count
         self._id_corrections: dict[int, int] = {}   # cumulative remapping
+        self.corrections_log: list[dict] = []        # [{frame, old_id, new_id}] for CIDP
 
     # ------------------------------------------------------------------
     # Public API
@@ -109,7 +110,7 @@ class KBTracker:
         # Step 2: IDSDM identity-switch correction
         active = [t for t in tracks if t.state != TrackState.Lost]
         corrections = self._idsdm.update(active, frame_id)
-        self._apply_corrections(corrections)
+        self._apply_corrections(corrections, frame_id)
         tracks = self._byte.tracks   # re-read after mutations
 
         # Step 3: ODM merged-mask correction
@@ -138,12 +139,13 @@ class KBTracker:
         self._odm = ODM()
         self._seen_ids.clear()
         self._id_corrections.clear()
+        self.corrections_log.clear()
 
     # ------------------------------------------------------------------
     # Correction application
     # ------------------------------------------------------------------
 
-    def _apply_corrections(self, corrections: dict[int, int]) -> None:
+    def _apply_corrections(self, corrections: dict[int, int], frame_id: int = 0) -> None:
         """
         Apply IDSDM ID corrections.
         When track A is relabelled as track B:
@@ -153,9 +155,9 @@ class KBTracker:
         """
         for old_id, new_id in corrections.items():
             self._byte.reassign_id(old_id, new_id)
-            # Prevent duplicate: if old_id was already counted, remove it
             self._seen_ids.discard(old_id)
             self._id_corrections[old_id] = new_id
+            self.corrections_log.append({"frame": frame_id, "old_id": old_id, "new_id": new_id})
 
     def _apply_splits(self, splits: dict[int, int]) -> None:
         """

@@ -276,6 +276,62 @@ The final plant count is printed at the end and equals the number of **unique co
 
 ---
 
+---
+
+## Step 6 — Evaluate tracking results
+
+`run_tracker.py` writes two files to `--out-dir`:
+- `tracks.csv` — per-frame confirmed detections
+- `corrections.json` — IDSDM correction log (needed for CIDP)
+
+Ground truth must be in standard **MOT format** (one `.txt` per sequence, produced by DarkLabel):
+```
+frame, id, left, top, width, height, confidence, class, visibility
+```
+
+### Single sequence
+
+```bash
+python eval_tracker.py single \
+    --gt-file     annotations/seq1_gt.txt \
+    --pred-csv    tracker_output/seq1/tracks.csv \
+    --corrections tracker_output/seq1/corrections.json \
+    --gt-count    47 \
+    --iou-thresh  0.5 \
+    --out         results/seq1_metrics.csv
+```
+
+### Batch (all sequences)
+
+```bash
+python eval_tracker.py batch \
+    --gt-dir   annotations/ \
+    --pred-dir tracker_output/ \
+    --counts   counts.csv \
+    --out      results/all_metrics.csv
+```
+
+`counts.csv` maps each sequence name to its ground-truth plant count:
+```
+seq1, 47
+seq2, 32
+```
+
+### Metrics explained
+
+| Metric | Formula | Description |
+|---|---|---|
+| **MOTA** | 1 − (FP+FN+IDSW) / GT | Overall tracking accuracy |
+| **MOTP** | mean IoU of matched pairs | Localisation precision |
+| **IDSW** | count | Identity switches |
+| **Frag** | count | Trajectory fragmentations |
+| **HOTA** | √(DetA × AssA), mean over α∈[0.05,0.95] | Balanced detection + association |
+| **CIDP** | TP corrections / all corrections (Eq. 13) | Quality of IDSDM corrections |
+| **MAE** | mean \|pred − gt\| | Counting error |
+| **RMSE** | √mean(pred − gt)² | Counting error (penalises outliers) |
+
+---
+
 ## Citation
 
 ```
