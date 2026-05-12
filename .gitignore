@@ -1,0 +1,4 @@
+.claude
+env
+*.pdf
+__pycache__
