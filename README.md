@@ -12,6 +12,7 @@ KBTrack is a multi-object tracking and counting framework for ornamental nurseri
 KBTrack/
 ├── create_cutmix_dataset.py   # CLI: build the CutMix-augmented dataset
 ├── train_eval_ensemble.py     # CLI: train, evaluate, and infer with the ensemble
+├── run_tracker.py             # CLI: run KBTrack on video / image directory
 └── kbtrack/
     ├── utils.py               # set_seed
     ├── cutmix/
@@ -19,11 +20,19 @@ KBTrack/
     │   ├── labels.py          # YOLO label I/O
     │   ├── augment.py         # cutmix_pair (core augmentation)
     │   └── builder.py         # build_cutmix_dataset
-    └── ensemble/
-        ├── hooks.py           # FeatureIntertwineHook
-        ├── fusion.py          # softmax-weighted ensemble fusion
-        ├── train.py           # train_cutmix_model, train_transfer_model
-        └── evaluate.py        # evaluate_ensemble, run_inference
+    ├── ensemble/
+    │   ├── hooks.py           # FeatureIntertwineHook
+    │   ├── fusion.py          # softmax-weighted ensemble fusion
+    │   ├── train.py           # train_cutmix_model, train_transfer_model
+    │   └── evaluate.py        # evaluate_ensemble, run_inference
+    └── tracker/
+        ├── kalman.py          # constant-velocity Kalman filter
+        ├── track.py           # Detection, Track, TrackState
+        ├── matching.py        # IoU, cost matrix (Eq. 9), Hungarian matching
+        ├── bytetrack.py       # two-stage short-term association (Algorithm 1)
+        ├── idsdm.py           # Identity Switch Detection Module (Algorithm 2)
+        ├── odm.py             # Occlusion Detection Module (Algorithm 3)
+        └── kbtracker.py       # KBTracker: orchestrates all three modules
 ```
 
 ---
@@ -206,6 +215,64 @@ Annotated output images are written to `ensemble_results/`.
 
 Counting accuracy on 35 test beds: **0.988** (RMSE 0.669).  
 Identity switches reduced by **53%** over worst-case baseline.
+
+---
+
+---
+
+## Step 5 — Run the tracker
+
+```bash
+# Ensemble mode (recommended)
+python run_tracker.py \
+    --cutmix-weights   runs/cutmix/yolov11x_cutmix/weights/best.pt \
+    --transfer-weights runs/transfer/yolov11x_transfer_stage3_intertwine/weights/best.pt \
+    --source  path/to/video.mp4 \
+    --beta    0.5 \
+    --out-dir tracker_output
+
+# Single model mode
+python run_tracker.py \
+    --weights runs/cutmix/yolov11x_cutmix/weights/best.pt \
+    --source  path/to/video.mp4 \
+    --out-dir tracker_output
+```
+
+### Tracker architecture
+
+| Module | Algorithm | Responsibility |
+|---|---|---|
+| **ByteTracker** | Alg. 1 | Kalman + two-stage Hungarian association per frame |
+| **IDSDM** | Alg. 2 | Rolling queue of n frames; detects & corrects identity switches |
+| **ODM** | Alg. 3 | Flags merged-mask detections; splits trajectories when occlusion resolves |
+| **KBTracker** | — | Orchestrates all three; maintains unique-ID count |
+
+### Key tracker parameters
+
+| Flag | Default | Description |
+|---|---|---|
+| `--tau-high` | 0.6 | High-confidence detection threshold (τ_h) |
+| `--tau-low` | 0.1 | Low-confidence detection threshold (τ_l) |
+| `--gate-high` | 0.7 | Max cost for stage-1 match (1 - IoU + penalty) |
+| `--gate-low` | 1.0 | Max cost for stage-2 match |
+| `--label-penalty` | 0.5 | Extra cost for class mismatch (λ in Eq. 9) |
+| `--max-lost-age` | 30 | Frames a lost track is retained before deletion |
+| `--min-hits` | 3 | Detections needed to confirm a track |
+| `--queue-len` | 60 | Maximum IDSDM frame queue length (n) |
+| `--theta-ratio` | 0.5 | Fraction of queue = "standard" appearances (θ = ratio × n) |
+| `--alpha` | 0.3 | Temporal region proportion for IDSDM lost/new classification |
+| `--odm-beta` | 2.0 | Area anomaly threshold: flag if area > μ + β·σ |
+| `--odm-delta` | 10 | Search window (frames) after a merged track terminates |
+
+### Outputs
+
+```
+tracker_output/
+├── tracked.mp4      # annotated video with bounding boxes, masks, and IDs
+└── tracks.csv       # frame, track_id, class, cx, cy, w, h, state
+```
+
+The final plant count is printed at the end and equals the number of **unique confirmed track IDs** seen across the entire video (ID-based counting, Section 3.3).
 
 ---
 
